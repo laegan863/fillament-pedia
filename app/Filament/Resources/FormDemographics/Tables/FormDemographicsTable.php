@@ -29,6 +29,7 @@ class FormDemographicsTable
                 TextColumn::make('sex_at_birth')->label('Sex at Birth')->sortable()->searchable(),
                 TextColumn::make('date_of_birth')->label('Date of Birth')->sortable()->searchable(),
             ])
+            ->defaultSort('created_at', 'desc')
             ->filters([
 
             ])
