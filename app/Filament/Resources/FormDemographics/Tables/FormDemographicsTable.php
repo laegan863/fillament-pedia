@@ -12,7 +12,9 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Component as LivewireComponent;
 
 class FormDemographicsTable
@@ -25,13 +27,29 @@ class FormDemographicsTable
                 TextColumn::make('health_facility_id_no')->label('Patient Hospital No.')->sortable()->searchable()->formatStateUsing(fn ($state) => str_pad($state, 10, '0', STR_PAD_LEFT)),
                 TextColumn::make('patient_first_name')->label('First Name')->sortable()->searchable(),
                 TextColumn::make('patient_surname')->label('Surname')->sortable()->searchable(),
+                self::formStatus('cancer_diagnoses_exists', 'Cancer Diagnosis', 'cancerDiagnoses'),
+                self::formStatus('patient_follow_up_forms_exists', 'Follow-up Form', 'patientFollowUpForms'),
                 TextColumn::make('patient_middle_name')->label('Middle Name')->sortable()->searchable(),
                 TextColumn::make('sex_at_birth')->label('Sex at Birth')->sortable()->searchable(),
                 TextColumn::make('date_of_birth')->label('Date of Birth')->sortable()->searchable(),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
-
+                SelectFilter::make('form_status')
+                    ->label('Form status')
+                    ->options([
+                        'missing_diagnosis' => 'Missing Cancer Diagnosis',
+                        'missing_follow_up' => 'Missing Follow-up Form',
+                        'missing_both' => 'Missing Both Forms',
+                        'both_recorded' => 'Both Forms Recorded',
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        'missing_diagnosis' => $query->doesntHave('cancerDiagnoses'),
+                        'missing_follow_up' => $query->doesntHave('patientFollowUpForms'),
+                        'missing_both' => $query->doesntHave('cancerDiagnoses')->doesntHave('patientFollowUpForms'),
+                        'both_recorded' => $query->has('cancerDiagnoses')->has('patientFollowUpForms'),
+                        default => $query,
+                    }),
             ])
             ->recordActions([
                 // DeleteAction::make(),
@@ -115,5 +133,16 @@ class FormDemographicsTable
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    private static function formStatus(string $name, string $label, string $relationship): TextColumn
+    {
+        return TextColumn::make($name)
+            ->label($label)
+            ->exists($relationship)
+            ->badge()
+            ->formatStateUsing(fn (bool $state): string => $state ? 'Recorded' : 'Missing')
+            ->color(fn (bool $state): string => $state ? 'success' : 'danger')
+            ->icon(fn (bool $state): string => $state ? 'heroicon-m-check-circle' : 'heroicon-m-exclamation-circle');
     }
 }
